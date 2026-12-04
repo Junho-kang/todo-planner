@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>할일 플래너</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --danger: #ef4444;
+    --border: #e5e7eb;
+    --high: #ef4444;
+    --mid: #f59e0b;
+    --low: #10b981;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px 16px 64px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 28px; }
+  header p { margin: 0 0 24px; color: var(--muted); }
+
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    margin-bottom: 20px;
+  }
+
+  /* 입력 폼 */
+  form#task-form {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 1fr;
+  }
+  form#task-form .row {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 1fr 1fr auto;
+  }
+  input, select, textarea, button { font: inherit; }
+  input[type="text"], input[type="date"], select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--primary);
+    outline-offset: -1px;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: var(--primary);
+    color: #fff;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--primary-hover); }
+  .btn.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn.ghost:hover { background: #f9fafb; color: var(--text); }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid #fecaca; }
+  .btn.danger:hover { background: #fef2f2; }
+  .btn.small { padding: 6px 10px; font-size: 13px; }
+
+  /* 통계 */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .stat .num { font-size: 24px; font-weight: 700; }
+  .stat .label { font-size: 13px; color: var(--muted); }
+
+  /* 툴바 */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .filters { display: flex; gap: 6px; }
+  .filters button {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .filters button.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .toolbar .right { display: flex; gap: 6px; }
+  .search {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 180px;
+  }
+
+  /* 할일 목록 */
+  ul#task-list { list-style: none; margin: 0; padding: 0; }
+  li.task {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  li.task:last-child { border-bottom: none; }
+  li.task input[type="checkbox"] {
+    margin-top: 4px;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: var(--primary);
+  }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title { font-weight: 600; word-break: break-word; }
+  .task.done .task-title { text-decoration: line-through; color: var(--muted); }
+  .task-desc { font-size: 14px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 12px; }
+  .badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: var(--primary);
+  }
+  .badge.high { background: #fef2f2; color: var(--high); }
+  .badge.mid { background: #fffbeb; color: #b45309; }
+  .badge.low { background: #ecfdf5; color: #047857; }
+  .badge.overdue { background: #fef2f2; color: var(--danger); font-weight: 600; }
+  .task-actions { display: flex; gap: 6px; }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 0;
+  }
+
+  /* 편집 모드 */
+  .edit-form { display: grid; gap: 8px; width: 100%; }
+  .edit-form .row { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+
+  /* 보기 전환 */
+  .views { display: flex; gap: 6px; margin-bottom: 12px; }
+  .views button {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .views button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  /* 달력 */
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .cal-head h2 { margin: 0; font-size: 20px; }
+  .cal-head .nav { display: flex; gap: 6px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal-wd { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0; }
+  .day {
+    min-height: 90px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    cursor: pointer;
+    background: #fff;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .day:hover { background: #f9fafb; }
+  .day.other { background: #f9fafb; color: #9ca3af; }
+  .day.today { border: 2px solid var(--primary); }
+  .day-num { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .chip {
+    font-size: 12px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    margin-bottom: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: #eef2ff;
+    color: var(--primary);
+  }
+  .chip.high { background: #fef2f2; color: #b91c1c; }
+  .chip.mid { background: #fffbeb; color: #92400e; }
+  .chip.low { background: #ecfdf5; color: #047857; }
+  .chip.done { text-decoration: line-through; opacity: 0.55; }
+  .cal-note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  @media (max-width: 600px) {
+    .day { min-height: 60px; }
+    .chip { font-size: 10px; }
+    form#task-form .row { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+    .search { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>할일 플래너</h1>
+    <p>할일을 계획하고, 브라우저에 자동으로 저장됩니다.</p>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><div class="num" id="stat-total">0</div><div class="label">전체</div></div>
+    <div class="stat"><div class="num" id="stat-active">0</div><div class="label">진행 중</div></div>
+    <div class="stat"><div class="num" id="stat-done">0</div><div class="label">완료</div></div>
+  </section>
+
+  <section class="card">
+    <form id="task-form" autocomplete="off">
+      <input type="text" id="title" placeholder="할일을 입력하세요 (예: 보고서 작성)" maxlength="100" required>
+      <textarea id="desc" placeholder="메모 (선택)" maxlength="500"></textarea>
+      <div class="row">
+        <input type="date" id="due" aria-label="마감일">
+        <select id="priority" aria-label="우선순위">
+          <option value="high">🔴 높음</option>
+          <option value="mid" selected>🟡 보통</option>
+          <option value="low">🟢 낮음</option>
+        </select>
+        <button type="submit" class="btn">추가</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="views">
+    <button data-view="list" class="active">목록</button>
+    <button data-view="calendar">달력</button>
+  </div>
+
+  <section class="card" id="list-view">
+    <div class="toolbar">
+      <div class="filters">
+        <button data-filter="all" class="active">전체</button>
+        <button data-filter="active">진행 중</button>
+        <button data-filter="done">완료</button>
+      </div>
+      <div class="right">
+        <input type="text" class="search" id="search" placeholder="검색">
+        <select id="sort" aria-label="정렬">
+          <option value="created">추가순</option>
+          <option value="due">마감일순</option>
+          <option value="priority">우선순위순</option>
+        </select>
+      </div>
+    </div>
+
+    <ul id="task-list"></ul>
+    <div class="empty" id="empty" hidden>할일이 없습니다. 위에서 새 할일을 추가해 보세요.</div>
+
+    <div class="toolbar" style="margin-top:16px; margin-bottom:0;">
+      <button class="btn ghost small" id="clear-done">완료 항목 삭제</button>
+      <div class="right">
+        <button class="btn ghost small" id="export">JSON 복사</button>
+        <button class="btn ghost small" id="import-btn">가져오기</button>
+        <input type="file" id="import-file" accept="application/json" hidden>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="calendar-view" hidden>
+    <div class="cal-head">
+      <div class="nav">
+        <button class="btn ghost small" id="cal-prev">‹ 이전</button>
+        <button class="btn ghost small" id="cal-today">오늘</button>
+        <button class="btn ghost small" id="cal-next">다음 ›</button>
+      </div>
+      <h2 id="cal-title"></h2>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="cal-note" id="cal-note"></div>
+  </section>
+
+  <div id="status" class="empty" style="padding:12px 0 0; font-size:14px;" hidden></div>
+
+  <footer>데이터는 이 브라우저의 localStorage에 저장됩니다.</footer>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = "todo-planner-tasks-v1";
+  const PRIORITY_ORDER = { high: 0, mid: 1, low: 2 };
+  const PRIORITY_LABEL = { high: "높음", mid: "보통", low: "낮음" };
+
+  let tasks = load();
+  let filter = "all";
+  let sortBy = "created";
+  let query = "";
+  let view = "list";
+  let calDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+  const $ = (id) => document.getElementById(id);
+  const form = $("task-form");
+  const titleInput = $("title");
+  const descInput = $("desc");
+  const dueInput = $("due");
+  const priorityInput = $("priority");
+  const list = $("task-list");
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const data = raw ? JSON.parse(raw) : [];
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      console.error("저장된 데이터를 불러오지 못했습니다.", e);
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    } catch (e) {
+      setStatus("브라우저 저장소를 사용할 수 없어 변경 내용이 저장되지 않습니다.");
+    }
+  }
+
+  // 알림창(alert/confirm) 대신 페이지 안에 메시지를 표시
+  function setStatus(msg) {
+    const el = $("status");
+    el.textContent = msg;
+    el.hidden = !msg;
+    clearTimeout(setStatus.timer);
+    setStatus.timer = setTimeout(() => { el.hidden = true; }, 4000);
+  }
+
+  // 한 번 누르면 "한번 더" 상태가 되고, 3초 안에 다시 누르면 true 반환
+  function armed(btn, label) {
+    if (btn.dataset.armed === "1") {
+      btn.dataset.armed = "";
+      btn.textContent = label;
+      return true;
+    }
+    btn.dataset.armed = "1";
+    btn.textContent = "한번 더 눌러 확인";
+    setTimeout(() => {
+      if (btn.dataset.armed === "1") {
+        btn.dataset.armed = "";
+        btn.textContent = label;
+      }
+    }, 3000);
+    return false;
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function todayStr() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function addTask(e) {
+    e.preventDefault();
+    const title = titleInput.value.trim();
+    if (!title) return;
+    tasks.push({
+      id: uid(),
+      title,
+      desc: descInput.value.trim(),
+      due: dueInput.value || "",
+      priority: priorityInput.value,
+      done: false,
+      createdAt: Date.now(),
+      completedAt: null
+    });
+    save();
+    form.reset();
+    priorityInput.value = "mid";
+    titleInput.focus();
+    render();
+  }
+
+  function toggleDone(id) {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    t.done = !t.done;
+    t.completedAt = t.done ? Date.now() : null;
+    save();
+    render();
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter((x) => x.id !== id);
+    save();
+    render();
+  }
+
+  function startEdit(id) {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const li = list.querySelector(`li[data-id="${id}"]`);
+    if (!li) return;
+    li.innerHTML = `
+      <form class="edit-form" data-id="${id}">
+        <input type="text" name="title" value="${escapeHtml(t.title)}" maxlength="100" required>
+        <textarea name="desc" maxlength="500">${escapeHtml(t.desc)}</textarea>
+        <div class="row">
+          <input type="date" name="due" value="${escapeHtml(t.due)}">
+          <select name="priority">
+            <option value="high" ${t.priority === "high" ? "selected" : ""}>🔴 높음</option>
+            <option value="mid" ${t.priority === "mid" ? "selected" : ""}>🟡 보통</option>
+            <option value="low" ${t.priority === "low" ? "selected" : ""}>🟢 낮음</option>
+          </select>
+        </div>
+        <div class="task-actions">
+          <button type="submit" class="btn small">저장</button>
+          <button type="button" class="btn ghost small" data-action="cancel">취소</button>
+        </div>
+      </form>`;
+  }
+
+  function saveEdit(form) {
+    const id = form.dataset.id;
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const title = form.title.value.trim();
+    if (!title) return;
+    t.title = title;
+    t.desc = form.desc.value.trim();
+    t.due = form.due.value || "";
+    t.priority = form.priority.value;
+    save();
+    render();
+  }
+
+  function visibleTasks() {
+    const q = query.trim().toLowerCase();
+    let arr = tasks.filter((t) => {
+      if (filter === "active" && t.done) return false;
+      if (filter === "done" && !t.done) return false;
+      if (q && !(t.title.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q))) return false;
+      return true;
+    });
+
+    arr.sort((a, b) => {
+      if (sortBy === "due") {
+        // 마감일 없는 항목은 뒤로
+        if (!a.due && !b.due) return a.createdAt - b.createdAt;
+        if (!a.due) return 1;
+        if (!b.due) return -1;
+        return a.due.localeCompare(b.due) || a.createdAt - b.createdAt;
+      }
+      if (sortBy === "priority") {
+        return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.createdAt - b.createdAt;
+      }
+      return a.createdAt - b.createdAt;
+    });
+
+    // 미완료를 먼저 보여줌
+    arr.sort((a, b) => Number(a.done) - Number(b.done));
+    return arr;
+  }
+
+  function render() {
+    const today = todayStr();
+
+    // 통계
+    const done = tasks.filter((t) => t.done).length;
+    $("stat-total").textContent = tasks.length;
+    $("stat-done").textContent = done;
+    $("stat-active").textContent = tasks.length - done;
+
+    // 목록
+    const items = visibleTasks();
+    list.innerHTML = items.map((t) => {
+      const overdue = !t.done && t.due && t.due < today;
+      const dueBadge = t.due
+        ? `<span class="badge ${overdue ? "overdue" : ""}">📅 ${escapeHtml(t.due)}${overdue ? " (지남)" : ""}</span>`
+        : "";
+      return `
+        <li class="task ${t.done ? "done" : ""}" data-id="${t.id}">
+          <input type="checkbox" data-action="toggle" ${t.done ? "checked" : ""} aria-label="완료 표시">
+          <div class="task-body">
+            <div class="task-title">${escapeHtml(t.title)}</div>
+            ${t.desc ? `<div class="task-desc">${escapeHtml(t.desc)}</div>` : ""}
+            <div class="meta">
+              <span class="badge ${t.priority}">${PRIORITY_LABEL[t.priority]}</span>
+              ${dueBadge}
+            </div>
+          </div>
+          <div class="task-actions">
+            <button class="btn ghost small" data-action="edit">수정</button>
+            <button class="btn danger small" data-action="delete">삭제</button>
+          </div>
+        </li>`;
+    }).join("");
+
+    $("empty").hidden = items.length > 0;
+    renderCalendar();
+  }
+
+  function dateKey(d) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function setView(v) {
+    view = v;
+    $("list-view").hidden = v !== "list";
+    $("calendar-view").hidden = v !== "calendar";
+    document.querySelectorAll(".views button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.view === v);
+    });
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    if (view !== "calendar") return;
+    const y = calDate.getFullYear();
+    const m = calDate.getMonth();
+    const today = todayStr();
+
+    // 마감일별로 할일 묶기 (마감일 없는 할일은 제외)
+    const byDate = {};
+    let undated = 0;
+    tasks.forEach((t) => {
+      if (!t.due) { undated++; return; }
+      if (!byDate[t.due]) byDate[t.due] = [];
+      byDate[t.due].push(t);
+    });
+
+    $("cal-title").textContent = `${y}년 ${m + 1}월`;
+
+    const first = new Date(y, m, 1).getDay();
+    const total = Math.ceil((first + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+
+    let html = WEEKDAYS.map((w) => `<div class="cal-wd">${w}</div>`).join("");
+    for (let i = 0; i < total; i++) {
+      const d = new Date(y, m, i - first + 1);
+      const key = dateKey(d);
+      const dayTasks = (byDate[key] || []).slice().sort((a, b) =>
+        Number(a.done) - Number(b.done) || PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+      const chips = dayTasks.map((t) => `
+        <div class="chip ${t.priority} ${t.done ? "done" : ""}" data-id="${t.id}" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>`).join("");
+      const cls = ["day", d.getMonth() !== m ? "other" : "", key === today ? "today" : ""].join(" ");
+      html += `<div class="${cls}" data-date="${key}"><div class="day-num">${d.getDate()}</div>${chips}</div>`;
+    }
+    $("cal-grid").innerHTML = html;
+    $("cal-note").textContent =
+      `마감일이 없는 할일 ${undated}개는 달력에 표시되지 않습니다. 날짜 칸을 누르면 그 날짜를 마감일로 새 할일을 입력할 수 있습니다.`;
+  }
+
+  // 이벤트
+  form.addEventListener("submit", addTask);
+
+  list.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    const li = btn.closest("li.task");
+    const id = li ? li.dataset.id : null;
+    const action = btn.dataset.action;
+    if (action === "toggle") toggleDone(id);
+    else if (action === "delete") deleteTask(id);
+    else if (action === "edit") startEdit(id);
+    else if (action === "cancel") render();
+  });
+
+  list.addEventListener("change", (e) => {
+    if (e.target.matches('input[data-action="toggle"]')) {
+      toggleDone(e.target.closest("li.task").dataset.id);
+    }
+  });
+
+  list.addEventListener("submit", (e) => {
+    if (e.target.classList.contains("edit-form")) {
+      e.preventDefault();
+      saveEdit(e.target);
+    }
+  });
+
+  document.querySelectorAll(".filters button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      filter = btn.dataset.filter;
+      document.querySelectorAll(".filters button").forEach((b) => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+
+  $("search").addEventListener("input", (e) => { query = e.target.value; render(); });
+  $("sort").addEventListener("change", (e) => { sortBy = e.target.value; render(); });
+
+  document.querySelectorAll(".views button").forEach((btn) => {
+    btn.addEventListener("click", () => setView(btn.dataset.view));
+  });
+
+  $("cal-prev").addEventListener("click", () => {
+    calDate = new Date(calDate.getFullYear(), calDate.getMonth() - 1, 1);
+    renderCalendar();
+  });
+  $("cal-next").addEventListener("click", () => {
+    calDate = new Date(calDate.getFullYear(), calDate.getMonth() + 1, 1);
+    renderCalendar();
+  });
+  $("cal-today").addEventListener("click", () => {
+    const now = new Date();
+    calDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    renderCalendar();
+  });
+
+  $("cal-grid").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (chip) { toggleDone(chip.dataset.id); return; }
+    const day = e.target.closest(".day");
+    if (day) {
+      dueInput.value = day.dataset.date;
+      form.scrollIntoView({ behavior: "smooth", block: "start" });
+      titleInput.focus();
+    }
+  });
+
+  $("clear-done").addEventListener("click", () => {
+    const n = tasks.filter((t) => t.done).length;
+    if (!n) return setStatus("완료된 항목이 없습니다.");
+    if (!armed($("clear-done"), "완료 항목 삭제")) return;
+    tasks = tasks.filter((t) => !t.done);
+    save();
+    render();
+    setStatus(`완료된 할일 ${n}개를 삭제했습니다.`);
+  });
+
+  $("export").addEventListener("click", () => {
+    const text = JSON.stringify(tasks, null, 2);
+    navigator.clipboard.writeText(text)
+      .then(() => setStatus(`할일 ${tasks.length}개를 JSON으로 복사했습니다. 메모장 등에 붙여넣어 백업하세요.`))
+      .catch(() => setStatus("클립보드 복사에 실패했습니다."));
+  });
+
+  $("import-btn").addEventListener("click", () => $("import-file").click());
+  $("import-file").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!Array.isArray(data)) throw new Error("배열 형식이 아닙니다.");
+        const existing = new Set(tasks.map((t) => t.id));
+        const valid = data.filter((t) => t && typeof t.title === "string" && !existing.has(t.id));
+        tasks = tasks.concat(valid.map((t) => ({
+          id: t.id || uid(),
+          title: t.title,
+          desc: t.desc || "",
+          due: t.due || "",
+          priority: PRIORITY_ORDER[t.priority] !== undefined ? t.priority : "mid",
+          done: !!t.done,
+          createdAt: t.createdAt || Date.now(),
+          completedAt: t.completedAt || null
+        })));
+        save();
+        render();
+        setStatus(`${valid.length}개의 할일을 가져왔습니다.`);
+      } catch (err) {
+        setStatus("가져오기에 실패했습니다: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
